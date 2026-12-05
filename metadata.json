@@ -1,0 +1,6 @@
+{
+  "name": "Sector Zero",
+  "description": "Competitive 5v5 tactical 3D first-person shooter with PBR maps, skeletal operators, AI bots, and server-authoritative WebSocket multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

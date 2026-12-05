@@ -1,0 +1,104 @@
+[
+  {
+    "name": "Soldier.glb",
+    "source": "Three.js Examples (mrdoob/three.js)",
+    "license": "MIT License",
+    "url": "https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/Soldier.glb"
+  },
+  {
+    "name": "Xbot.glb",
+    "source": "Three.js Examples (mrdoob/three.js)",
+    "license": "MIT License",
+    "url": "https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/Xbot.glb"
+  },
+  {
+    "name": "soldier_ct.glb / soldier_t.glb / hazmat.glb",
+    "source": "Quaternius Toon Shooter Game Kit",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://quaternius.com/packs/toonshootergamekit.html"
+  },
+  {
+    "name": "service_pistol",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/service_pistol"
+  },
+  {
+    "name": "bolt_action_rifle_7_62",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/bolt_action_rifle_7_62"
+  },
+  {
+    "name": "machete",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/machete"
+  },
+  {
+    "name": "FpsRig.glb",
+    "source": "J-Toastie via Poly Pizza / Footprintarts/ThreeJS_FPS_2.0",
+    "license": "CC-BY 4.0",
+    "url": "https://github.com/Footprintarts/ThreeJS_FPS_2.0"
+  },
+  {
+    "name": "ak47.glb / m4a1.glb / mp5.glb / awp.glb / deagle.glb / usp.glb / knife.glb / hegrenade.glb / smokegrenade.glb",
+    "source": "guyz/tinystrike",
+    "license": "ISC License",
+    "url": "https://github.com/guyz/tinystrike"
+  },
+  {
+    "name": "scope_holo.glb / scope_acog.glb / scope_reflex.glb",
+    "source": "Quaternius Weapons Pack (Touhid-HZ/shooter-asset-library)",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://quaternius.com"
+  },
+  {
+    "name": "ammo_rifle.glb / ammo_sniper.glb / ammo_uzi.glb",
+    "source": "Kenney Weapon Kit",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://kenney.nl"
+  },
+  {
+    "name": "concrete_road_barrier",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/concrete_road_barrier"
+  },
+  {
+    "name": "old_military_crate",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/old_military_crate"
+  },
+  {
+    "name": "wooden_military_crate",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/wooden_military_crate"
+  },
+  {
+    "name": "ammo_box",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/a/ammo_box"
+  },
+  {
+    "name": "Barrel_01 / Barrel_02 / utility_box_01 / street_lamp_01 / small_lpg_tank / stone_01 / wooden_ladder / worn_metal_rack",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/models"
+  },
+  {
+    "name": "asphalt_02 / brushed_concrete / cracked_concrete_wall / brick_4 / corrugated_iron_02 / large_sandstone_blocks / aerial_grass_rock / metal_plate / oak_wood_planks / fabric_pattern_07 / brown_leather",
+    "source": "Poly Haven",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/textures"
+  },
+  {
+    "name": "kloofendal_48d_partly_cloudy_puresky / sunflowers_puresky",
+    "source": "Poly Haven HDRI",
+    "license": "CC0 1.0 Public Domain",
+    "url": "https://polyhaven.com/hdris"
+  }
+]
