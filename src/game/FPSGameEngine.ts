@@ -6,6 +6,7 @@ import {
   getGroundHeightAt,
   getSurfaceAt,
   isIndoorAt,
+  raycastWorld,
   resolveCircleAABBs,
 } from '../../shared/physics';
 import {
@@ -526,6 +527,31 @@ export class FPSGameEngine {
 
     if (weapon !== 'arc_knife') {
       let startOrigin: [number, number, number] = origin;
+      let resolvedHit: [number, number, number] = hitPoint;
+      const doors = this.snapshot?.doors ?? [];
+      const props = this.snapshot?.props ?? [];
+
+      // Clamp visual hitPoint if a closed door or wall sits in front of it
+      const ox = hitPoint[0] - origin[0];
+      const oy = hitPoint[1] - origin[1];
+      const oz = hitPoint[2] - origin[2];
+      const oLen = Math.hypot(ox, oy, oz);
+      if (oLen > 0.15) {
+        const wallBlock = raycastWorld(
+          this.aabbs,
+          this.mapDef.doors,
+          doors,
+          origin,
+          [ox / oLen, oy / oLen, oz / oLen],
+          oLen - 0.05,
+          props,
+          this.mapDef.physicsProps
+        );
+        if (wallBlock) {
+          resolvedHit = wallBlock.point;
+        }
+      }
+
       if (isLocal) {
         const isSniperScoped = this.zoomed && weapon === 'helios_sr';
         if (!isSniperScoped && this.viewModel.getMuzzleWorldPos(_vecA)) {
@@ -536,15 +562,34 @@ export class FPSGameEngine {
           this.spawnShellCasing(_vecB);
         }
       } else if (this.remoteRigs.get(shooterId)?.getMuzzleWorldPos(_vecA)) {
-        startOrigin = [_vecA.x, _vecA.y, _vecA.z];
+        // Only draw tracer from 3rd-person weapon muzzle if unobstructed by walls; otherwise use server eye origin
+        const mx = resolvedHit[0] - _vecA.x;
+        const my = resolvedHit[1] - _vecA.y;
+        const mz = resolvedHit[2] - _vecA.z;
+        const mLen = Math.hypot(mx, my, mz);
+        const muzzleBlocked =
+          mLen > 0.15 &&
+          !!raycastWorld(
+            this.aabbs,
+            this.mapDef.doors,
+            doors,
+            [_vecA.x, _vecA.y, _vecA.z],
+            [mx / mLen, my / mLen, mz / mLen],
+            mLen - 0.05,
+            props,
+            this.mapDef.physicsProps
+          );
+        if (!muzzleBlocked) {
+          startOrigin = [_vecA.x, _vecA.y, _vecA.z];
+        }
       }
 
-      this.spawnTracer(startOrigin, hitPoint, weapon);
-      this.spawnImpactSparks(hitPoint, surface === 'player', undefined, 3.8, normal, surface);
+      this.spawnTracer(startOrigin, resolvedHit, weapon);
+      this.spawnImpactSparks(resolvedHit, surface === 'player', undefined, 3.8, normal, surface);
       if (surface !== 'player') {
-        this.sound.playSurfaceImpact(surface, hitPoint);
+        this.sound.playSurfaceImpact(surface, resolvedHit);
         if (normal) {
-          this.spawnBulletHole(hitPoint, normal, surface);
+          this.spawnBulletHole(resolvedHit, normal, surface);
         }
       }
     }
@@ -755,18 +800,22 @@ export class FPSGameEngine {
     this.sound.playShot(wId);
     this.viewModel.triggerFire(spec.recoilPerShot, spec.category === 'melee');
 
-    // Compute accurate spread + velocity inaccuracy
+    // Compute accurate spread + velocity inaccuracy using a perpendicular circular cone
     const speed = Math.hypot(this.vx, this.vz);
     const totalSpread =
-      (this.zoomed ? (wId === 'helios_sr' ? 0.0008 : spec.baseSpread * 0.42) : spec.baseSpread) +
+      (this.zoomed ? (wId === 'helios_sr' ? 0.0004 : spec.baseSpread * 0.22) : spec.baseSpread) +
       (speed / 6.0) * spec.moveSpread +
       this.recoilSpread +
-      (!this.grounded ? 0.06 : 0);
+      (!this.grounded ? 0.035 : 0);
 
     this.camera.getWorldDirection(_dirVec);
-    _dirVec.x += (Math.random() - 0.5) * totalSpread;
-    _dirVec.y += (Math.random() - 0.5) * totalSpread;
-    _dirVec.z += (Math.random() - 0.5) * totalSpread;
+    if (totalSpread > 0.0001) {
+      _right.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+      _vecA.setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+      const angle = Math.random() * Math.PI * 2;
+      const radius = Math.sqrt(Math.random()) * totalSpread;
+      _dirVec.addScaledVector(_right, Math.cos(angle) * radius).addScaledVector(_vecA, Math.sin(angle) * radius);
+    }
     _dirVec.normalize();
 
     this.sendNet({
@@ -776,13 +825,13 @@ export class FPSGameEngine {
       dir: [_dirVec.x, _dirVec.y, _dirVec.z],
     });
 
-    this.recoilPitch = Math.min(0.14, this.recoilPitch + spec.recoilPerShot);
+    this.recoilPitch = Math.min(0.11, this.recoilPitch + spec.recoilPerShot);
     this.recoilYaw = THREE.MathUtils.clamp(
-      this.recoilYaw + (Math.random() - 0.5) * spec.recoilPerShot * 0.45,
-      -0.045,
-      0.045
+      this.recoilYaw + (Math.random() - 0.5) * spec.recoilPerShot * 0.32,
+      -0.035,
+      0.035
     );
-    this.recoilSpread = Math.min(0.055, this.recoilSpread + spec.recoilPerShot * 0.45);
+    this.recoilSpread = Math.min(0.028, this.recoilSpread + spec.recoilPerShot * 0.25);
   }
 
   private findNearbyDoor(): string | null {
@@ -853,9 +902,9 @@ export class FPSGameEngine {
     }
 
     // Recoil, FOV zoom, landing dip & hit-flinch recovery
-    this.recoilPitch *= Math.exp(-10 * dt);
-    this.recoilYaw *= Math.exp(-11 * dt);
-    this.recoilSpread *= Math.exp(-8 * dt);
+    this.recoilPitch *= Math.exp(-11 * dt);
+    this.recoilYaw *= Math.exp(-12 * dt);
+    this.recoilSpread *= Math.exp(-12 * dt);
     this.landCameraDip *= Math.exp(-12 * dt);
     this.hitPunchPitch *= Math.exp(-16 * dt);
     this.hitPunchRoll *= Math.exp(-16 * dt);
@@ -1039,8 +1088,8 @@ export class FPSGameEngine {
       this.viewModel.setWeapon(wId);
       this.viewModel.update(dt, speed, this.grounded, me.reloadingUntil > wallNow, this.zoomed, this.strafeInput);
 
-      // Send 20Hz local player input to server
-      if (now - this.lastNetSendAt > 48) {
+      // Send 45Hz local player position updates so stepping behind cover syncs immediately
+      if (now - this.lastNetSendAt > 22) {
         this.lastNetSendAt = now;
         const holdingE = this.keys.has('KeyE');
         this.sendNet({

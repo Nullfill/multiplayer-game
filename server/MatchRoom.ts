@@ -47,6 +47,7 @@ export class MatchRoom {
 
   private sockets = new Map<string, WebSocket>();
   private players = new Map<string, PlayerState>();
+  private posHistory = new Map<string, Array<{ ts: number; x: number; y: number; z: number; crouching: boolean }>>();
   private lastShotAt = new Map<string, number>();
 
   private roundNumber = 1;
@@ -167,6 +168,7 @@ export class MatchRoom {
   removeHuman(playerId: string) {
     const p = this.players.get(playerId);
     this.sockets.delete(playerId);
+    this.posHistory.delete(playerId);
     if (p) {
       if (p.hasBomb) this.dropBombAt(p.x, p.y, p.z);
       this.players.delete(playerId);
@@ -309,6 +311,7 @@ export class MatchRoom {
 
   private startRound() {
     this.resetWorldObjects();
+    this.posHistory.clear();
     this.phase = 'buy';
     this.phaseEndsAt = Date.now() + 6000; // 6s buy phase
 
@@ -501,7 +504,49 @@ export class MatchRoom {
       this.map.physicsProps
     );
     const maxDist = worldHit ? worldHit.dist : spec.range;
-    const playerHit = raycastPlayers(origin, ndir, maxDist, [...this.players.values()], shooter.id, shooter.team);
+    const allPlayers = [...this.players.values()];
+    let playerHit = raycastPlayers(origin, ndir, maxDist, allPlayers, shooter.id, shooter.team);
+
+    // Client-render lag compensation for human shots (~60ms visual lerp window, strictly wall-occluded by maxDist)
+    if (!playerHit && !shooter.isBot) {
+      for (const rewindMs of [60]) {
+        const targetTs = now - rewindMs;
+        const rewound = allPlayers.map((pl) => {
+          if (!pl.alive || pl.id === shooter.id || pl.team === shooter.team) return pl;
+          const hist = this.posHistory.get(pl.id);
+          if (!hist || hist.length === 0) return pl;
+          let sample = hist[0];
+          for (let i = hist.length - 1; i >= 0; i--) {
+            if (hist[i].ts <= targetTs) {
+              const a = hist[i];
+              const b = hist[i + 1];
+              if (b && b.ts > a.ts) {
+                const alpha = Math.max(0, Math.min(1, (targetTs - a.ts) / (b.ts - a.ts)));
+                sample = {
+                  ts: targetTs,
+                  x: a.x + (b.x - a.x) * alpha,
+                  y: a.y + (b.y - a.y) * alpha,
+                  z: a.z + (b.z - a.z) * alpha,
+                  crouching: a.crouching,
+                };
+              } else {
+                sample = a;
+              }
+              break;
+            }
+          }
+          return { ...pl, x: sample.x, y: sample.y, z: sample.z, crouching: sample.crouching };
+        });
+        const lagHit = raycastPlayers(origin, ndir, maxDist, rewound, shooter.id, shooter.team);
+        if (lagHit) {
+          const realVictim = this.players.get(lagHit.player.id);
+          if (realVictim && realVictim.alive) {
+            playerHit = { ...lagHit, player: realVictim };
+            break;
+          }
+        }
+      }
+    }
 
     if (playerHit) {
       const dmg = this.applyDamage(shooter, playerHit.player, spec.damage, spec.headMultiplier, spec.armorPenetration, playerHit.headshot, weaponId);
@@ -965,6 +1010,20 @@ export class MatchRoom {
         this.endRound('syndicate', 'Vanguard squad eliminated.');
       } else if (synAlive === 0 && this.phase === 'live') {
         this.endRound('vanguard', 'Syndicate squad eliminated.');
+      }
+    }
+
+    // Record lightweight 350ms position history buffer for lag compensation
+    for (const p of allList) {
+      if (!p.alive || p.team === 'spectator') continue;
+      let hist = this.posHistory.get(p.id);
+      if (!hist) {
+        hist = [];
+        this.posHistory.set(p.id, hist);
+      }
+      hist.push({ ts: now, x: p.x, y: p.y, z: p.z, crouching: p.crouching });
+      while (hist.length > 8 || (hist.length > 1 && now - hist[0].ts > 350)) {
+        hist.shift();
       }
     }
 

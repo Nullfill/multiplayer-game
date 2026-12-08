@@ -7,6 +7,10 @@ import { buildWeaponMesh } from './WeaponModels';
 
 const _tmpPos = new THREE.Vector3();
 
+function findRigNode(root: THREE.Object3D, name: string): THREE.Object3D | null {
+  return root.getObjectByName(name) ?? root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name)) ?? null;
+}
+
 const QUATERNIUS_GUN_NODES = [
   'AK',
   'Pistol',
@@ -112,8 +116,8 @@ export class CharacterRig {
       if (this.isQuaternius) {
         // Quaternius models face +Z -> rotate PI around Y so they face -Z forward
         this.model.rotation.set(0, Math.PI, 0);
-        this.spineBone = this.model.getObjectByName('Torso') ?? null;
-        this.handBone = this.model.getObjectByName('LowerArm.R') ?? null;
+        this.spineBone = findRigNode(this.model, 'Torso');
+        this.handBone = findRigNode(this.model, 'LowerArm.R');
 
         for (const gunName of QUATERNIUS_GUN_NODES) {
           const node = this.model.getObjectByName(gunName);
@@ -147,8 +151,8 @@ export class CharacterRig {
       } else {
         // Soldier.glb already faces -Z by default
         this.model.rotation.set(0, 0, 0);
-        this.spineBone = this.model.getObjectByName('mixamorig:Spine1') ?? null;
-        this.handBone = this.model.getObjectByName('mixamorig:RightHand') ?? null;
+        this.spineBone = findRigNode(this.model, 'mixamorig:Spine1');
+        this.handBone = findRigNode(this.model, 'mixamorig:RightHand');
 
         this.mixer = new THREE.AnimationMixer(this.model);
         const clips = gltf.animations;
@@ -278,7 +282,7 @@ export class CharacterRig {
       this.root.position.set(x, y, z);
       this.wasVisible = true;
     } else {
-      this.root.position.lerp(_tmpPos.set(x, y, z), Math.min(1, dt * 18));
+      this.root.position.lerp(_tmpPos.set(x, y, z), Math.min(1, dt * 28));
     }
     this.root.rotation.set(0, yaw, 0);
 

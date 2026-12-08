@@ -336,10 +336,13 @@ export function raycastPlayers(
     if (!p.alive || p.id === ignoreId || p.team === 'spectator') continue;
     if (ignoreTeam && p.team === ignoreTeam) continue;
 
-    const crouchOffset = p.crouching ? -0.45 : 0;
-    // Head sphere hitbox
-    const headCenter: [number, number, number] = [p.x, p.y + 1.56 + crouchOffset, p.z];
-    const headRadius = 0.22;
+    // Head sphere hitbox aligned tightly to standing (1.65m) and crouching (1.12m) camera eye levels
+    const headCenter: [number, number, number] = [
+      p.x,
+      p.y + (p.crouching ? 1.03 : 1.54),
+      p.z,
+    ];
+    const headRadius = p.crouching ? 0.19 : 0.21;
     const hDist = raySphere(origin, dir, headCenter, headRadius);
     if (hDist !== null && hDist < bestDist) {
       bestDist = hDist;
@@ -351,15 +354,15 @@ export function raycastPlayers(
       };
     }
 
-    // Body box hitbox
+    // Body box hitbox (0.33m half-width prevents corner-wall hits while player camera is behind cover)
     const bodyBox: AABB = {
       id: p.id,
-      minX: p.x - 0.34,
-      maxX: p.x + 0.34,
+      minX: p.x - 0.33,
+      maxX: p.x + 0.33,
       minY: p.y,
-      maxY: p.y + (p.crouching ? 1.05 : 1.42),
-      minZ: p.z - 0.34,
-      maxZ: p.z + 0.34,
+      maxY: p.y + (p.crouching ? 0.96 : 1.44),
+      minZ: p.z - 0.33,
+      maxZ: p.z + 0.33,
       surface: 'concrete',
     };
     const bHit = raycastAABB(origin, dir, bestDist, bodyBox);
@@ -394,8 +397,11 @@ function raySphere(
   const c = ocX * ocX + ocY * ocY + ocZ * ocZ - radius * radius;
   const disc = b * b - c;
   if (disc < 0) return null;
-  const t = -b - Math.sqrt(disc);
-  return t >= 0 ? t : null;
+  const sqrtD = Math.sqrt(disc);
+  const t1 = -b - sqrtD;
+  if (t1 >= 0) return t1;
+  const t2 = -b + sqrtD;
+  return t2 >= 0 ? 0.01 : null;
 }
 
 // 1.5m grid A* Navigation Mesh for AI Opponents

@@ -91,33 +91,33 @@ function buildFallbackWeaponMesh(weaponId: WeaponId): THREE.Group {
 }
 
 const MUZZLE_OFFSETS: Record<WeaponId, [number, number, number]> = {
-  kestrel9: [0.146, -0.09, -0.54],
-  viper45: [0.146, -0.105, -0.82],
+  kestrel9: [0.152, -0.130, -0.47],
+  viper45: [0.152, -0.138, -0.80],
   aegis47: [0.146, -0.115, -1.04],
-  helios_sr: [0.146, -0.11, -1.16],
-  arc_knife: [0.15, -0.15, -0.62],
-  pulse_frag: [0.15, -0.15, -0.45],
-  cryo_smoke: [0.15, -0.15, -0.45],
+  helios_sr: [0.152, -0.145, -1.13],
+  arc_knife: [0.155, -0.20, -0.58],
+  pulse_frag: [0.145, -0.19, -0.35],
+  cryo_smoke: [0.145, -0.19, -0.35],
 };
 
 const EJECTION_OFFSETS: Record<WeaponId, [number, number, number]> = {
-  kestrel9: [0.18, -0.085, -0.34],
-  viper45: [0.185, -0.11, -0.34],
+  kestrel9: [0.185, -0.135, -0.28],
+  viper45: [0.188, -0.155, -0.32],
   aegis47: [0.19, -0.105, -0.44],
-  helios_sr: [0.19, -0.10, -0.35],
-  arc_knife: [0.18, -0.14, -0.38],
-  pulse_frag: [0.18, -0.14, -0.38],
-  cryo_smoke: [0.18, -0.14, -0.38],
+  helios_sr: [0.19, -0.15, -0.33],
+  arc_knife: [0.18, -0.20, -0.34],
+  pulse_frag: [0.18, -0.20, -0.34],
+  cryo_smoke: [0.18, -0.20, -0.34],
 };
 
 // Camera-space viewmodel shift when ADS (aligns each weapon's 3D optic reticle directly to screen center 0,0)
 const ADS_OFFSETS: Partial<Record<WeaponId, [number, number, number]>> = {
-  kestrel9: [-0.146, 0.045, 0.055],
-  viper45: [-0.146, -0.005, 0.075],
-  aegis47: [-0.1459, 0.042, 0.095],
+  kestrel9: [-0.152, 0.0961, 0.055],
+  viper45: [-0.152, 0.0352, 0.075],
+  aegis47: [-0.1459, 0.0433, 0.095],
 };
 
-// Placement of non-AKM 3D weapon models inside FpsRig viewmodel space (gripped by sculpted human Hand.R.001)
+// Placement of non-AKM 3D weapon models inside FpsRig viewmodel space (trigger & grip aligned inside sculpted right hand)
 interface HandWeaponPlacement {
   pos: [number, number, number];
   rot: [number, number, number];
@@ -125,15 +125,25 @@ interface HandWeaponPlacement {
 }
 
 const FPS_HAND_PLACEMENTS: Partial<Record<WeaponId, HandWeaponPlacement>> = {
-  kestrel9: { pos: [0.146, -0.148, -0.315], rot: [0, 0, 0], scale: 1.04 },
-  viper45: { pos: [0.146, -0.175, -0.245], rot: [0, 0, 0], scale: 1.0 },
-  helios_sr: { pos: [0.146, -0.155, -0.39], rot: [0, 0, 0], scale: 1.0 },
-  arc_knife: { pos: [0.148, -0.16, -0.22], rot: [0.14, 0, 0.18], scale: 1.05 },
-  pulse_frag: { pos: [0.154, -0.185, -0.215], rot: [0.15, 0.25, 0.1], scale: 0.92 },
-  cryo_smoke: { pos: [0.154, -0.185, -0.215], rot: [0.15, 0.25, 0.1], scale: 0.92 },
+  kestrel9: { pos: [0.152, -0.204, -0.250], rot: [0, 0, 0], scale: 1.05 },
+  viper45: { pos: [0.152, -0.215, -0.265], rot: [0, 0, 0], scale: 1.0 },
+  helios_sr: { pos: [0.152, -0.205, -0.290], rot: [0, 0, 0], scale: 1.0 },
+  arc_knife: { pos: [0.155, -0.235, -0.255], rot: [0.18, 0.06, -0.22], scale: 1.0 },
+  pulse_frag: { pos: [0.145, -0.215, -0.245], rot: [0.15, 0.25, 0.1], scale: 0.95 },
+  cryo_smoke: { pos: [0.145, -0.215, -0.245], rot: [0.15, 0.25, 0.1], scale: 0.95 },
 };
 
-// Left-arm skeletal Euler offsets (in degrees) applied on top of Armature|Idle per weapon
+function findNode(root: THREE.Object3D, ...names: string[]): THREE.Object3D | null {
+  for (const name of names) {
+    const exact = root.getObjectByName(name);
+    if (exact) return exact;
+    const sanitized = root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
+    if (sanitized) return sanitized;
+  }
+  return null;
+}
+
+// Left-arm skeletal Euler offsets (in degrees) applied on top of Armature|Idle rest quaternions
 interface LeftArmPoseDeg {
   upper: [number, number, number];
   lower: [number, number, number];
@@ -142,12 +152,12 @@ interface LeftArmPoseDeg {
 
 const LEFT_ARM_POSES: Record<WeaponId, LeftArmPoseDeg> = {
   aegis47: { upper: [0, 0, 0], lower: [0, 0, 0], hand: [0, 0, 0] },
-  helios_sr: { upper: [4, -4, 2], lower: [-8, 0, 0], hand: [0, 0, 0] },
-  viper45: { upper: [17, -17, 10], lower: [-37, 0, -4], hand: [0, 0, 0] },
-  kestrel9: { upper: [35, 7, 4], lower: [-65, 0, -25], hand: [-15, 25, 10] },
-  arc_knife: { upper: [12, 0, 44], lower: [0, 0, 12], hand: [0, 0, 0] },
-  pulse_frag: { upper: [12, 0, 44], lower: [0, 0, 12], hand: [0, 0, 0] },
-  cryo_smoke: { upper: [12, 0, 44], lower: [0, 0, 12], hand: [0, 0, 0] },
+  helios_sr: { upper: [-30, -20, 5], lower: [20, 0, -10], hand: [0, 0, 0] },
+  viper45: { upper: [0, -20, 25], lower: [-30, 0, -20], hand: [0, 0, 0] },
+  kestrel9: { upper: [30, 30, -10], lower: [-50, 0, -30], hand: [-20, 40, -30] },
+  arc_knife: { upper: [30, 40, 60], lower: [-50, 0, -10], hand: [0, 0, 0] },
+  pulse_frag: { upper: [30, 40, 60], lower: [-50, 0, -10], hand: [0, 0, 0] },
+  cryo_smoke: { upper: [30, 40, 60], lower: [-50, 0, -10], hand: [0, 0, 0] },
 };
 
 const DEG2RAD = Math.PI / 180;
@@ -173,6 +183,9 @@ export class ViewModelRig {
   private upperArmLeftBone: THREE.Object3D | null = null;
   private lowerArmLeftBone: THREE.Object3D | null = null;
   private handLeftBone: THREE.Object3D | null = null;
+  private restUpperLeftQuat = new THREE.Quaternion();
+  private restLowerLeftQuat = new THREE.Quaternion();
+  private restHandLeftQuat = new THREE.Quaternion();
 
   private fpsMixer: THREE.AnimationMixer | null = null;
   private fpsIdleAction: THREE.AnimationAction | null = null;
@@ -258,12 +271,12 @@ export class ViewModelRig {
       clone.rotation.set(0, Math.PI / 2, 0);
       clone.position.set(0.01, -0.21, -0.46);
 
-      this.akmMeshNode = clone.getObjectByName('AKM_model') ?? null;
-      this.handRightBone = clone.getObjectByName('Hand.R.001') ?? null;
-      this.upperArmLeftBone = clone.getObjectByName('UpperArm.L') ?? null;
-      this.lowerArmLeftBone = clone.getObjectByName('LowerArm.L') ?? null;
-      this.handLeftBone = clone.getObjectByName('Hand.L') ?? null;
-      const rootBone = clone.getObjectByName('Root') ?? null;
+      this.akmMeshNode = findNode(clone, 'AKM_model');
+      this.handRightBone = findNode(clone, 'Hand.R.001', 'HandR001');
+      this.upperArmLeftBone = findNode(clone, 'UpperArm.L', 'UpperArmL');
+      this.lowerArmLeftBone = findNode(clone, 'LowerArm.L', 'LowerArmL');
+      this.handLeftBone = findNode(clone, 'Hand.L', 'HandL');
+      const rootBone = findNode(clone, 'Root');
 
       this.fpsMixer = new THREE.AnimationMixer(clone);
       const idleClip = THREE.AnimationClip.findByName(fpsGltf.animations, 'Armature|Idle');
@@ -285,9 +298,12 @@ export class ViewModelRig {
         this.fpsReloadAction.clampWhenFinished = false;
       }
 
-      // Evaluate Idle t=0 pose once to capture exact bone world matrices
+      // Evaluate Idle t=0 pose once to capture exact bone rest quaternions & world matrices
       this.fpsMixer.update(0);
       clone.updateMatrixWorld(true);
+      if (this.upperArmLeftBone) this.restUpperLeftQuat.copy(this.upperArmLeftBone.quaternion);
+      if (this.lowerArmLeftBone) this.restLowerLeftQuat.copy(this.lowerArmLeftBone.quaternion);
+      if (this.handLeftBone) this.restHandLeftQuat.copy(this.handLeftBone.quaternion);
 
       // Attach ACOG optical sight directly onto AKM Root bone so it moves with AKM animations
       if (rootBone) {
@@ -485,7 +501,7 @@ export class ViewModelRig {
       }
       this.fpsMixer.update(dt);
 
-      // Pose sculpted human left arm cleanly per weapon category (zero floating empty hands)
+      // Pose sculpted human left arm cleanly from rest quaternions (never cumulative!)
       const isReloadAnimRunning = this.fpsReloadAction?.isRunning() ?? false;
       const targetPose =
         wId === 'aegis47' && isReloadAnimRunning
@@ -499,20 +515,22 @@ export class ViewModelRig {
         this.curHandDeg[i] += (targetPose.hand[i] - this.curHandDeg[i]) * blendK;
       }
 
-      if (this.upperArmLeftBone && (Math.abs(this.curUpperDeg[0]) + Math.abs(this.curUpperDeg[1]) + Math.abs(this.curUpperDeg[2])) > 0.05) {
-        _tmpEuler.set(this.curUpperDeg[0] * DEG2RAD, this.curUpperDeg[1] * DEG2RAD, this.curUpperDeg[2] * DEG2RAD);
-        _tmpQuat.setFromEuler(_tmpEuler);
-        this.upperArmLeftBone.quaternion.multiply(_tmpQuat);
-      }
-      if (this.lowerArmLeftBone && (Math.abs(this.curLowerDeg[0]) + Math.abs(this.curLowerDeg[1]) + Math.abs(this.curLowerDeg[2])) > 0.05) {
-        _tmpEuler.set(this.curLowerDeg[0] * DEG2RAD, this.curLowerDeg[1] * DEG2RAD, this.curLowerDeg[2] * DEG2RAD);
-        _tmpQuat.setFromEuler(_tmpEuler);
-        this.lowerArmLeftBone.quaternion.multiply(_tmpQuat);
-      }
-      if (this.handLeftBone && (Math.abs(this.curHandDeg[0]) + Math.abs(this.curHandDeg[1]) + Math.abs(this.curHandDeg[2])) > 0.05) {
-        _tmpEuler.set(this.curHandDeg[0] * DEG2RAD, this.curHandDeg[1] * DEG2RAD, this.curHandDeg[2] * DEG2RAD);
-        _tmpQuat.setFromEuler(_tmpEuler);
-        this.handLeftBone.quaternion.multiply(_tmpQuat);
+      if (!(wId === 'aegis47' && isReloadAnimRunning)) {
+        if (this.upperArmLeftBone) {
+          _tmpEuler.set(this.curUpperDeg[0] * DEG2RAD, this.curUpperDeg[1] * DEG2RAD, this.curUpperDeg[2] * DEG2RAD);
+          _tmpQuat.setFromEuler(_tmpEuler);
+          this.upperArmLeftBone.quaternion.copy(this.restUpperLeftQuat).multiply(_tmpQuat);
+        }
+        if (this.lowerArmLeftBone) {
+          _tmpEuler.set(this.curLowerDeg[0] * DEG2RAD, this.curLowerDeg[1] * DEG2RAD, this.curLowerDeg[2] * DEG2RAD);
+          _tmpQuat.setFromEuler(_tmpEuler);
+          this.lowerArmLeftBone.quaternion.copy(this.restLowerLeftQuat).multiply(_tmpQuat);
+        }
+        if (this.handLeftBone) {
+          _tmpEuler.set(this.curHandDeg[0] * DEG2RAD, this.curHandDeg[1] * DEG2RAD, this.curHandDeg[2] * DEG2RAD);
+          _tmpQuat.setFromEuler(_tmpEuler);
+          this.handLeftBone.quaternion.copy(this.restHandLeftQuat).multiply(_tmpQuat);
+        }
       }
     }
     this.wasReloading = reloading;
@@ -553,7 +571,7 @@ export class ViewModelRig {
       this.bobTime += dt * 1.4;
     }
 
-    const adsDamp = 1 - 0.82 * this.adsBlend;
+    const adsDamp = 1 - 0.96 * this.adsBlend;
     const bobAmp = (grounded && speed > 0.35 ? Math.min(0.015, speed * 0.0024) : 0.0018) * adsDamp;
     const bobX = Math.cos(this.bobTime) * bobAmp;
     const bobY = Math.abs(Math.sin(this.bobTime)) * bobAmp * 1.15;

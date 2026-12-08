@@ -200,7 +200,7 @@ export function TacticalHUD({
         </div>
       </div>
 
-      {/* Center Dynamic Crosshair & Hitmarkers */}
+      {/* Center Dynamic Crosshair & Optical ADS Pinpoint Pip */}
       {me?.alive && !hud.zoomed && (
         <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <div className="relative h-24 w-24">
@@ -226,6 +226,12 @@ export function TacticalHUD({
             />
           </div>
         </div>
+      )}
+      {me?.alive && hud.zoomed && activeWeaponId !== 'helios_sr' && (
+        <div
+          className="fixed left-1/2 top-1/2 h-[3px] w-[3px] -translate-x-1/2 -translate-y-1/2"
+          style={{ backgroundColor: crosshairColor, boxShadow: '0 0 4px rgba(0,0,0,0.85)' }}
+        />
       )}
 
       {showHitMarker && (

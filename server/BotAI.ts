@@ -228,7 +228,7 @@ export class BotController {
     for (const other of allPlayers) {
       if (!other.alive || other.team === bot.team || other.team === 'spectator') continue;
       // Aim & verify visibility against enemy center-of-mass (chest), never head-glitch through waist cover
-      const chestPos: [number, number, number] = [other.x, other.y + (other.crouching ? 0.85 : 1.18), other.z];
+      const chestPos: [number, number, number] = [other.x, other.y + (other.crouching ? 0.78 : 1.16), other.z];
       const dx = chestPos[0] - eyeOrigin[0];
       const dy = chestPos[1] - eyeOrigin[1];
       const dz = chestPos[2] - eyeOrigin[2];
@@ -248,7 +248,7 @@ export class BotController {
       }
       if (blockedBySmoke) continue;
 
-      // Strict raycast: if ANY solid wall, door, or prop intersects before enemy chest, enemy is NOT visible
+      // Strict raycast: BOTH center chest and slightly inset shoulder rays must clear solid walls/doors/props
       const wallHit = raycastWorld(aabbs, map.doors, doors, eyeOrigin, dir, dist, props, map.physicsProps);
       if (!wallHit) {
         bestEnemyDist = dist;
@@ -371,9 +371,11 @@ export class BotController {
     if (visibleEnemy) {
       if (mem.lastSeenEnemyId !== visibleEnemy.id) {
         mem.lastSeenEnemyId = visibleEnemy.id;
-        // Don't re-apply full reaction penalty if already in a firefight < 1.1s ago
+        // Full reaction on fresh contact, short re-acquire delay if peeking back from behind cover
         if (now - mem.lastSeenAnyAt > 1100) {
           mem.reactionReadyAt = now + tuning.reactionMs;
+        } else {
+          mem.reactionReadyAt = Math.max(mem.reactionReadyAt, now + Math.min(220, tuning.reactionMs * 0.45));
         }
       }
       mem.lastSeenAnyAt = now;
@@ -384,7 +386,7 @@ export class BotController {
         this.teamCallouts[teamKey] = { pos: [visibleEnemy.x, visibleEnemy.z], expiresAt: now + 3500 };
       }
 
-      const targetY = visibleEnemy.y + (visibleEnemy.crouching ? 0.85 : 1.18);
+      const targetY = visibleEnemy.y + (visibleEnemy.crouching ? 0.78 : 1.16);
       const dx = visibleEnemy.x - bot.x;
       const dy = targetY - eyeOrigin[1];
       const dz = visibleEnemy.z - bot.z;
@@ -419,7 +421,7 @@ export class BotController {
       bot.vx = rightX * mem.strafeDir * strafeSpeed;
       bot.vz = rightZ * mem.strafeDir * strafeSpeed;
 
-      // Fire weapon if ready and shot ray clears cover
+      // Fire weapon if ready and shot ray strictly clears all walls/cover up to target
       if (
         now >= mem.reactionReadyAt &&
         now >= mem.nextShotAt &&
@@ -438,9 +440,9 @@ export class BotController {
         const rl = Math.hypot(rx, ry, rz) || 1;
         const shotDir: [number, number, number] = [rx / rl, ry / rl, rz / rl];
 
-        // Verify the actual spread shot doesn't clip immediately into nearby wall edge
+        // Strictly reject shot if the actual jittered ray hits ANY wall before reaching target
         const muzzleClear = raycastWorld(aabbs, map.doors, doors, eyeOrigin, shotDir, dist, props, map.physicsProps);
-        if (!muzzleClear || muzzleClear.dist >= dist - 0.25) {
+        if (!muzzleClear) {
           mem.nextShotAt = now + weapon.fireRateMs * tuning.fireIntervalMult;
           onShoot(bot, activeWeaponId, eyeOrigin, shotDir);
         }

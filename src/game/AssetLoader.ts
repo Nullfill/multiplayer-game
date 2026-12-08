@@ -435,15 +435,17 @@ export class AssetLoader {
       inner.add(rawScene);
       inner.rotation.y = Math.PI / 2;
       inner.scale.setScalar(0.95);
-      inner.position.set(0, 0.02, -0.16);
+      // Trigger raw x=0.275 rotates to -0.261 Z; shift +0.26 Z so trigger/wrist sit near local origin
+      inner.position.set(0, -0.02, 0.26);
       out.add(inner);
     } else if (weaponId === 'arc_knife') {
-      // Poly Haven machete_1k.gltf: blade runs along +Y -> rotate -PI/2 around X to point -Z forward
+      // Poly Haven machete_1k.gltf: blade extends along +Y -> rotate -PI/2 around X only so blade points -Z forward
       const inner = new THREE.Group();
       inner.add(rawScene);
-      inner.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-      inner.scale.setScalar(0.56);
-      inner.position.set(0, 0.01, -0.08);
+      inner.rotation.order = 'YXZ';
+      inner.rotation.set(-Math.PI / 2, 0, 0);
+      inner.scale.setScalar(0.58);
+      inner.position.set(0, 0, -0.06);
       out.add(inner);
     } else if (weaponId === 'viper45') {
       // mp5.glb already points along -Z; mount holographic sight atop receiver
