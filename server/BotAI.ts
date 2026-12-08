@@ -30,6 +30,9 @@ interface BotMemory {
   lastX: number;
   lastZ: number;
   stuckAccum: number;
+  unstickUntil: number;
+  unstickDirX: number;
+  unstickDirZ: number;
   scanPhase: number;
 }
 
@@ -88,26 +91,41 @@ export class BotController {
       }
 
       const site = assigned === 'B' ? map.sites.B : assigned === 'A' ? map.sites.A : { x: 0, z: -8 };
-      this.memory.set(p.id, {
-        path: [],
-        nextRepathAt: 0,
-        targetPos: [site.x, site.z],
-        assignedSite: assigned,
-        role,
-        nextShotAt: 0,
-        strafeDir: Math.random() < 0.5 ? 1 : -1,
-        nextStrafeFlipAt: 0,
-        reactionReadyAt: 0,
-        lastSeenEnemyId: null,
-        lastSeenAnyAt: 0,
-        alertPos: null,
-        alertUntil: 0,
-        lastX: p.x,
-        lastZ: p.z,
-        stuckAccum: 0,
-        scanPhase: Math.random() * Math.PI * 2,
-      });
+      this.initBotMemory(p, site.x, site.z, assigned, role);
     }
+  }
+
+  private initBotMemory(
+    p: PlayerState,
+    targetX: number,
+    targetZ: number,
+    assignedSite: 'A' | 'B' | 'Mid',
+    role: 'escort' | 'entry' | 'anchor'
+  ): BotMemory {
+    const mem: BotMemory = {
+      path: [],
+      nextRepathAt: 0,
+      targetPos: [targetX, targetZ],
+      assignedSite,
+      role,
+      nextShotAt: 0,
+      strafeDir: Math.random() < 0.5 ? 1 : -1,
+      nextStrafeFlipAt: 0,
+      reactionReadyAt: 0,
+      lastSeenEnemyId: null,
+      lastSeenAnyAt: 0,
+      alertPos: null,
+      alertUntil: 0,
+      lastX: p.x,
+      lastZ: p.z,
+      stuckAccum: 0,
+      unstickUntil: 0,
+      unstickDirX: 0,
+      unstickDirZ: 0,
+      scanPhase: Math.random() * Math.PI * 2,
+    };
+    this.memory.set(p.id, mem);
+    return mem;
   }
 
   notifyShot(shooter: PlayerState, allPlayers: PlayerState[], now: number) {
@@ -152,20 +170,22 @@ export class BotController {
   buyForBots(players: PlayerState[]) {
     for (const p of players) {
       if (!p.isBot || !p.alive) continue;
-      if (p.credits >= 3700 && (!p.primaryWeapon || p.primaryWeapon === 'viper45')) {
-        const pick: WeaponId = Math.random() < 0.16 ? 'helios_sr' : 'aegis47';
-        p.credits -= WEAPONS[pick].cost;
-        p.primaryWeapon = pick;
-        p.ammoInMag[pick] = WEAPONS[pick].magSize;
-        p.ammoReserve[pick] = WEAPONS[pick].reserveMax;
-        p.activeSlot = 1;
-      } else if (p.credits >= 2700 && !p.primaryWeapon) {
-        p.credits -= WEAPONS.aegis47.cost;
-        p.primaryWeapon = 'aegis47';
-        p.ammoInMag.aegis47 = WEAPONS.aegis47.magSize;
-        p.ammoReserve.aegis47 = WEAPONS.aegis47.reserveMax;
+      if (p.credits >= 3200 && p.primaryWeapon !== 'helios_sr' && Math.random() < 0.16) {
+        p.credits -= WEAPONS.helios_sr.cost;
+        p.primaryWeapon = 'helios_sr';
+        p.ammoInMag.helios_sr = WEAPONS.helios_sr.magSize;
+        p.ammoReserve.helios_sr = WEAPONS.helios_sr.reserveMax;
         p.activeSlot = 1;
       } else if (p.credits >= 1400 && !p.primaryWeapon) {
+        const pick: WeaponId = Math.random() < 0.35 ? 'viper45' : 'aegis47';
+        const chosen = p.credits >= WEAPONS[pick].cost ? pick : 'viper45';
+        p.credits -= WEAPONS[chosen].cost;
+        p.primaryWeapon = chosen;
+        p.ammoInMag[chosen] = WEAPONS[chosen].magSize;
+        p.ammoReserve[chosen] = WEAPONS[chosen].reserveMax;
+        p.activeSlot = 1;
+      } else if (p.primaryWeapon === 'aegis47' && Math.random() < 0.28 && p.credits >= WEAPONS.viper45.cost) {
+        // Give roughly a quarter of bots fast-push SMGs for weapon variety
         p.credits -= WEAPONS.viper45.cost;
         p.primaryWeapon = 'viper45';
         p.ammoInMag.viper45 = WEAPONS.viper45.magSize;
@@ -214,8 +234,7 @@ export class BotController {
 
     let mem = this.memory.get(bot.id);
     if (!mem) {
-      this.resetRound([bot], map);
-      mem = this.memory.get(bot.id)!;
+      mem = this.initBotMemory(bot, map.sites.A.x, map.sites.A.z, 'A', 'entry');
     }
 
     const tuning = DIFFICULTY_TUNING[difficulty];
@@ -404,20 +423,29 @@ export class BotController {
       }
       const rightX = Math.cos(bot.yaw);
       const rightZ = -Math.sin(bot.yaw);
-      const sideClear = !raycastWorld(
+      const leftOpen = !raycastWorld(
         aabbs,
         map.doors,
         doors,
         eyeOrigin,
-        [rightX * mem.strafeDir, 0, rightZ * mem.strafeDir],
-        1.4,
+        [-rightX, 0, -rightZ],
+        1.2,
         props,
         map.physicsProps
       );
-      if (!sideClear) {
-        mem.strafeDir = -mem.strafeDir;
-      }
-      const strafeSpeed = bestEnemyDist < 12 ? 2.1 : 1.1;
+      const rightOpen = !raycastWorld(
+        aabbs,
+        map.doors,
+        doors,
+        eyeOrigin,
+        [rightX, 0, rightZ],
+        1.2,
+        props,
+        map.physicsProps
+      );
+      if (mem.strafeDir > 0 && !rightOpen && leftOpen) mem.strafeDir = -1;
+      else if (mem.strafeDir < 0 && !leftOpen && rightOpen) mem.strafeDir = 1;
+      const strafeSpeed = (!leftOpen && !rightOpen) ? 0 : (bestEnemyDist < 12 ? 2.1 : 1.1);
       bot.vx = rightX * mem.strafeDir * strafeSpeed;
       bot.vz = rightZ * mem.strafeDir * strafeSpeed;
 
@@ -464,22 +492,69 @@ export class BotController {
         const moved = Math.hypot(bot.x - mem.lastX, bot.z - mem.lastZ);
         mem.lastX = bot.x;
         mem.lastZ = bot.z;
-        if (moved < 0.05) {
+        if (moved < 0.06) {
           mem.stuckAccum += dt;
         } else {
-          mem.stuckAccum = Math.max(0, mem.stuckAccum - dt * 2);
+          mem.stuckAccum = Math.max(0, mem.stuckAccum - dt * 2.5);
         }
 
         const moveSpeed = 5.6 * weapon.moveSpeedMultiplier;
-        if (mem.stuckAccum > 0.5) {
+        const dirX = dx / dist;
+        const dirZ = dz / dist;
+
+        // Probe ahead at waist height for crates/barrels/corners not caught by coarse A* grid
+        const waistOrigin: [number, number, number] = [bot.x, bot.y + 0.75, bot.z];
+        const probeDist = Math.min(1.05, Math.max(0.45, dist - 0.12));
+        const aheadBlocked = !!raycastWorld(
+          aabbs,
+          map.doors,
+          doors,
+          waistOrigin,
+          [dirX, 0, dirZ],
+          probeDist,
+          props,
+          map.physicsProps
+        );
+
+        if (mem.stuckAccum > 0.4 || (aheadBlocked && now > mem.unstickUntil)) {
+          if (mem.stuckAccum > 0.4 && mem.path.length > 1) {
+            mem.path.shift();
+          }
           mem.stuckAccum = 0;
-          mem.nextRepathAt = 0;
+          mem.nextRepathAt = now + 500;
           mem.strafeDir = -mem.strafeDir;
-          bot.vx = (-dz / dist) * mem.strafeDir * moveSpeed;
-          bot.vz = (dx / dist) * mem.strafeDir * moveSpeed;
+          const sideA: [number, number] = [-dirZ * mem.strafeDir, dirX * mem.strafeDir];
+          const sideB: [number, number] = [dirZ * mem.strafeDir, -dirX * mem.strafeDir];
+          const hitA = raycastWorld(aabbs, map.doors, doors, waistOrigin, [sideA[0], 0, sideA[1]], 1.8, props, map.physicsProps);
+          const hitB = raycastWorld(aabbs, map.doors, doors, waistOrigin, [sideB[0], 0, sideB[1]], 1.8, props, map.physicsProps);
+          const chosen = !hitA || (hitB && hitA.dist >= hitB.dist) ? sideA : sideB;
+          mem.unstickDirX = chosen[0] * 0.85 - dirX * 0.25;
+          mem.unstickDirZ = chosen[1] * 0.85 - dirZ * 0.25;
+          const uLen = Math.hypot(mem.unstickDirX, mem.unstickDirZ) || 1;
+          mem.unstickDirX /= uLen;
+          mem.unstickDirZ /= uLen;
+          mem.unstickUntil = now + 550;
+        }
+
+        if (now < mem.unstickUntil) {
+          bot.vx = mem.unstickDirX * moveSpeed;
+          bot.vz = mem.unstickDirZ * moveSpeed;
         } else {
-          bot.vx = (dx / dist) * moveSpeed;
-          bot.vz = (dz / dist) * moveSpeed;
+          bot.vx = dirX * moveSpeed;
+          bot.vz = dirZ * moveSpeed;
+        }
+
+        // Gentle personal-space separation so bots never stack or wedge together in doorways
+        for (const other of allPlayers) {
+          if (!other.alive || other.id === bot.id) continue;
+          const sx = bot.x - other.x;
+          const sz = bot.z - other.z;
+          const sd = Math.hypot(sx, sz);
+          if (sd > 0.01 && sd < 0.95) {
+            const push = ((0.95 - sd) / 0.95) * 2.6;
+            bot.vx += (sx / sd) * push;
+            bot.vz += (sz / sd) * push;
+          }
         }
 
         // Look toward alert threat if nearby, otherwise look along movement path

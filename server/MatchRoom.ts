@@ -207,7 +207,7 @@ export class MatchRoom {
       hp: 100,
       armor: 0,
       hasHelmet: false,
-      credits: 800,
+      credits: 3600,
       x: 0,
       y: 0,
       z: 0,
@@ -218,13 +218,19 @@ export class MatchRoom {
       pitch: 0,
       crouching: false,
       grounded: true,
-      activeSlot: 2,
-      primaryWeapon: null,
+      activeSlot: 1,
+      primaryWeapon: 'aegis47',
       secondaryWeapon: 'kestrel9',
-      utilityWeapon: null,
-      utilityCount: 0,
-      ammoInMag: { kestrel9: WEAPONS.kestrel9.magSize },
-      ammoReserve: { kestrel9: WEAPONS.kestrel9.reserveMax },
+      utilityWeapon: 'pulse_frag',
+      utilityCount: 1,
+      ammoInMag: {
+        aegis47: WEAPONS.aegis47.magSize,
+        kestrel9: WEAPONS.kestrel9.magSize,
+      },
+      ammoReserve: {
+        aegis47: WEAPONS.aegis47.reserveMax,
+        kestrel9: WEAPONS.kestrel9.reserveMax,
+      },
       reloadingUntil: 0,
       kills: 0,
       deaths: 0,
@@ -285,11 +291,11 @@ export class MatchRoom {
       p.assists = 0;
       p.damageDealt = 0;
       p.score = 0;
-      p.credits = 800;
-      p.primaryWeapon = null;
+      p.credits = 3600;
+      p.primaryWeapon = 'aegis47';
       p.secondaryWeapon = 'kestrel9';
-      p.utilityWeapon = null;
-      p.utilityCount = 0;
+      p.utilityWeapon = 'pulse_frag';
+      p.utilityCount = 1;
       p.armor = 0;
       p.hasHelmet = false;
     }
@@ -313,7 +319,7 @@ export class MatchRoom {
     this.resetWorldObjects();
     this.posHistory.clear();
     this.phase = 'buy';
-    this.phaseEndsAt = Date.now() + 6000; // 6s buy phase
+    this.phaseEndsAt = Date.now() + 5000; // 5s buy phase
 
     const synPlayers: PlayerState[] = [];
     const vanPlayers: PlayerState[] = [];
@@ -334,14 +340,18 @@ export class MatchRoom {
       p.vz = 0;
       p.crouching = false;
 
-      // Refill mag & reserve for owned weapons
-      if (p.primaryWeapon) {
-        p.ammoInMag[p.primaryWeapon] = WEAPONS[p.primaryWeapon].magSize;
-        p.ammoReserve[p.primaryWeapon] = WEAPONS[p.primaryWeapon].reserveMax;
-        p.activeSlot = 1;
-      } else {
-        p.activeSlot = 2;
+      if (!p.primaryWeapon) {
+        p.primaryWeapon = 'aegis47';
       }
+      if (!p.utilityWeapon || p.utilityCount <= 0) {
+        p.utilityWeapon = 'pulse_frag';
+        p.utilityCount = 1;
+      }
+
+      // Refill mag & reserve for owned weapons
+      p.ammoInMag[p.primaryWeapon] = WEAPONS[p.primaryWeapon].magSize;
+      p.ammoReserve[p.primaryWeapon] = WEAPONS[p.primaryWeapon].reserveMax;
+      p.activeSlot = 1;
       p.ammoInMag[p.secondaryWeapon] = WEAPONS[p.secondaryWeapon].magSize;
       p.ammoReserve[p.secondaryWeapon] = WEAPONS[p.secondaryWeapon].reserveMax;
 
@@ -890,8 +900,10 @@ export class MatchRoom {
           for (const p of this.players.values()) {
             if (p.team === 'syndicate') p.team = 'vanguard';
             else if (p.team === 'vanguard') p.team = 'syndicate';
-            p.credits = 800;
-            p.primaryWeapon = null;
+            p.credits = 3600;
+            p.primaryWeapon = 'aegis47';
+            p.utilityWeapon = 'pulse_frag';
+            p.utilityCount = 1;
             p.armor = 0;
             p.hasHelmet = false;
           }
@@ -928,10 +940,12 @@ export class MatchRoom {
 
         const nextX = p.x + p.vx * dt;
         const nextZ = p.z + p.vz * dt;
+        const clampedNextX = Math.max(this.map.bounds.minX + 1, Math.min(this.map.bounds.maxX - 1, nextX));
+        const clampedNextZ = Math.max(this.map.bounds.minZ + 1, Math.min(this.map.bounds.maxZ - 1, nextZ));
         const resolved = resolveCircleAABBs(
-          nextX,
+          clampedNextX,
           p.y,
-          nextZ,
+          clampedNextZ,
           0.42,
           p.crouching ? 1.1 : 1.75,
           this.aabbs,
@@ -940,8 +954,8 @@ export class MatchRoom {
           this.props,
           this.map.physicsProps
         );
-        p.x = resolved.x;
-        p.z = resolved.z;
+        p.x = Math.max(this.map.bounds.minX + 1, Math.min(this.map.bounds.maxX - 1, resolved.x));
+        p.z = Math.max(this.map.bounds.minZ + 1, Math.min(this.map.bounds.maxZ - 1, resolved.z));
         p.y = getGroundHeightAt(this.map, this.aabbs, p.x, p.z, p.y);
       }
 

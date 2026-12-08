@@ -75,7 +75,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     name: 'Helios-SR',
     category: 'marksman',
     slot: 1,
-    cost: 4500,
+    cost: 3200,
     damage: 104,
     headMultiplier: 2.5,
     armorPenetration: 0.96,

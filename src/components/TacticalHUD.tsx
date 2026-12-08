@@ -29,7 +29,7 @@ export function TacticalHUD({
   const [chatDraft, setChatDraft] = useState('');
 
   const me = snapshot.players.find((p) => p.id === localPlayerId);
-  const effectiveSlot = hud.activeSlot ?? me?.activeSlot ?? 2;
+  const effectiveSlot = hud.activeSlot ?? me?.activeSlot ?? 1;
   const activeWeaponId =
     effectiveSlot === 1 && me?.primaryWeapon
       ? me.primaryWeapon
@@ -290,6 +290,18 @@ export function TacticalHUD({
           </div>
         )}
       </div>
+
+      {/* Buy Phase Preparation Banner */}
+      {snapshot.phase === 'buy' && me?.alive && (
+        <div className="fixed left-1/2 top-20 -translate-x-1/2 bg-[#0B0E14]/90 border border-amber-500/40 px-4 py-1.5 text-center">
+          <div className="text-xs font-semibold text-amber-300 font-mono-num">
+            Round Starting in {Math.max(1, Math.ceil(snapshot.phaseTimeLeft))}s · Movement Locked
+          </div>
+          <div className="text-[11px] text-slate-300">
+            Press [B] for Loadout · Keys [1-4] or Scroll Wheel to Switch Weapons
+          </div>
+        </div>
+      )}
 
       {/* Round End Banner */}
       {snapshot.phase === 'round_end' && (

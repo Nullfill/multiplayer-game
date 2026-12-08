@@ -29,7 +29,7 @@ const DEFAULT_HUD: LocalHudState = {
   pointerLocked: false,
   spread: 0.01,
   zoomed: false,
-  activeSlot: 2,
+  activeSlot: 1,
   nearbyDoorId: null,
   canPlant: false,
   canDefuse: false,

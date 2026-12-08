@@ -422,14 +422,21 @@ export class NavGrid {
 
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
-        const wx = this.minX + (c + 0.5) * this.cellSize;
-        const wz = this.minZ + (r + 0.5) * this.cellSize;
+        const cellMinX = this.minX + c * this.cellSize;
+        const cellMaxX = cellMinX + this.cellSize;
+        const cellMinZ = this.minZ + r * this.cellSize;
+        const cellMaxZ = cellMinZ + this.cellSize;
         let isBlocked = false;
         for (const b of aabbs) {
           if (b.isFloor || b.isRamp) continue;
           if (b.maxY <= 0.55 || b.minY >= 1.8) continue;
-          const pad = 0.45;
-          if (wx >= b.minX - pad && wx <= b.maxX + pad && wz >= b.minZ - pad && wz <= b.maxZ + pad) {
+          const pad = 0.22;
+          if (
+            cellMaxX >= b.minX - pad &&
+            cellMinX <= b.maxX + pad &&
+            cellMaxZ >= b.minZ - pad &&
+            cellMinZ <= b.maxZ + pad
+          ) {
             isBlocked = true;
             break;
           }

@@ -249,7 +249,7 @@ export class FPSGameEngine {
   private pitch = 0;
   private eyeHeight = 1.65;
   private grounded = true;
-  private activeSlot: 1 | 2 | 3 | 4 = 2;
+  private activeSlot: 1 | 2 | 3 | 4 = 1;
   private zoomed = false;
   private recoilPitch = 0;
   private recoilYaw = 0;
@@ -436,6 +436,7 @@ export class FPSGameEngine {
       await this.loadMap(snap.mapId);
     }
 
+    const prevPrimary = this.getLocalPlayer()?.primaryWeapon ?? null;
     const isFirstSnap = !this.snapshot;
     const prevPhase = this.lastRoundPhase;
     this.lastRoundPhase = snap.phase;
@@ -463,6 +464,9 @@ export class FPSGameEngine {
       if (prevPhase !== 'buy' && snap.phase === 'buy') {
         this.clearBulletHoles();
       }
+    } else if (me && snap.phase === 'buy' && prevPrimary !== me.primaryWeapon) {
+      this.activeSlot = me.activeSlot;
+      this.zoomed = false;
     }
 
     if (prevPhase !== 'round_end' && snap.phase === 'round_end' && me) {
